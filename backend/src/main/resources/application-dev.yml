@@ -1,0 +1,5 @@
+logging:
+  level:
+    com.learnhub: DEBUG
+    org.springframework.security: INFO
+    org.flywaydb: INFO

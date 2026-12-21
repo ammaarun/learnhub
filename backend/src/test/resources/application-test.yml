@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:learnhub_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: false
+
+learnhub:
+  cors:
+    allowed-origins: http://localhost:5173
+  ai:
+    mode: demo
