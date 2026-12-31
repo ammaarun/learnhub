@@ -17,6 +17,10 @@ import com.learnhub.quiz.QuizDtos.AttemptResultDto;
 import com.learnhub.quiz.QuizDtos.CreateOptionRequest;
 import com.learnhub.quiz.QuizDtos.CreateQuestionRequest;
 import com.learnhub.quiz.QuizDtos.CreateQuizRequest;
+import com.learnhub.quiz.QuizDtos.InstructorOptionDto;
+import com.learnhub.quiz.QuizDtos.InstructorQuestionDto;
+import com.learnhub.quiz.QuizDtos.InstructorQuizDetailDto;
+import com.learnhub.quiz.QuizDtos.InstructorQuizSummaryDto;
 import com.learnhub.quiz.QuizDtos.QuestionResultDto;
 import com.learnhub.quiz.QuizDtos.QuizSummaryDto;
 import com.learnhub.quiz.QuizDtos.StartAttemptResponse;
@@ -303,6 +307,74 @@ public class QuizService {
         List<QuizQuestion> questions = questionRepository.findByQuizIdOrderBySortOrderAsc(quiz.getId());
         List<QuizAnswer> answers = answerRepository.findByAttemptId(attempt.getId());
         return buildResultDto(attempt, quiz, questions, answers);
+    }
+
+    @Transactional(readOnly = true)
+    public List<InstructorQuizSummaryDto> listCourseQuizzesForInstructor(User actor, UUID courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Course not found."));
+        verifyOwnershipOrAdmin(actor, course);
+
+        return quizRepository.findByCourseIdOrderByCreatedAtAsc(course.getId()).stream()
+                .map(quiz -> new InstructorQuizSummaryDto(
+                        quiz.getId(),
+                        course.getId(),
+                        quiz.getModule() == null ? null : quiz.getModule().getId(),
+                        quiz.getTitle(),
+                        quiz.getInstructions(),
+                        quiz.getPassingScore(),
+                        quiz.getTimeLimitMinutes(),
+                        quiz.getXpReward(),
+                        quiz.isPublished(),
+                        questionRepository.countByQuizId(quiz.getId()),
+                        quiz.getCreatedAt()
+                ))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public InstructorQuizDetailDto getQuizForInstructor(User actor, UUID quizId) {
+        Quiz quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new ResourceNotFoundException("Quiz not found."));
+        Course course = quiz.getCourse();
+        verifyOwnershipOrAdmin(actor, course);
+
+        List<InstructorQuestionDto> questions = questionRepository.findByQuizIdOrderBySortOrderAsc(quiz.getId()).stream()
+                .map(q -> new InstructorQuestionDto(
+                        q.getId(),
+                        q.getQuestionType(),
+                        q.getPrompt(),
+                        q.getExplanation(),
+                        q.getCorrectText(),
+                        q.getPoints(),
+                        q.getSortOrder(),
+                        q.getQuestionType() == QuestionType.FILL_BLANK
+                                ? List.of()
+                                : optionRepository.findByQuestionIdOrderBySortOrderAsc(q.getId()).stream()
+                                        .map(opt -> new InstructorOptionDto(
+                                                opt.getId(),
+                                                opt.getOptionText(),
+                                                opt.isCorrect(),
+                                                opt.getSortOrder()
+                                        ))
+                                        .toList()
+                ))
+                .toList();
+
+        return new InstructorQuizDetailDto(
+                quiz.getId(),
+                course.getId(),
+                course.getTitle(),
+                quiz.getModule() == null ? null : quiz.getModule().getId(),
+                quiz.getTitle(),
+                quiz.getInstructions(),
+                quiz.getPassingScore(),
+                quiz.getTimeLimitMinutes(),
+                quiz.getXpReward(),
+                quiz.isPublished(),
+                quiz.getCreatedAt(),
+                questions
+        );
     }
 
     @Transactional

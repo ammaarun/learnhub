@@ -1,5 +1,6 @@
 package com.learnhub.course;
 
+import com.learnhub.certificate.CertificateService;
 import com.learnhub.common.ResourceNotFoundException;
 import com.learnhub.course.CourseDtos.CategoryDto;
 import com.learnhub.course.CourseDtos.CourseDetailDto;
@@ -44,6 +45,7 @@ public class CourseService {
     private final LessonProgressRepository progressRepository;
     private final GamificationService gamificationService;
     private final AchievementService achievementService;
+    private final CertificateService certificateService;
 
     public CourseService(
             CategoryRepository categoryRepository,
@@ -53,7 +55,8 @@ public class CourseService {
             EnrollmentRepository enrollmentRepository,
             LessonProgressRepository progressRepository,
             GamificationService gamificationService,
-            AchievementService achievementService
+            AchievementService achievementService,
+            CertificateService certificateService
     ) {
         this.categoryRepository = categoryRepository;
         this.courseRepository = courseRepository;
@@ -63,6 +66,7 @@ public class CourseService {
         this.progressRepository = progressRepository;
         this.gamificationService = gamificationService;
         this.achievementService = achievementService;
+        this.certificateService = certificateService;
     }
 
     @Transactional(readOnly = true)
@@ -216,6 +220,9 @@ public class CourseService {
         }
         enrollmentRepository.save(enrollment);
         achievementService.evaluateAndAward(student, streak);
+        if (enrollment.getStatus() == EnrollmentStatus.COMPLETED) {
+            certificateService.issueIfCompleted(student, course);
+        }
 
         return new LessonCompletionResponse(
                 lessonId,

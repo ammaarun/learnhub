@@ -83,3 +83,50 @@ export interface AttemptHistoryItemDto {
   startedAt: string;
   submittedAt: string;
 }
+
+export interface InstructorQuizSummaryDto {
+  id: string;
+  courseId: string;
+  moduleId: string | null;
+  title: string;
+  instructions: string | null;
+  passingScore: number;
+  timeLimitMinutes: number | null;
+  xpReward: number;
+  published: boolean;
+  questionCount: number;
+  createdAt: string;
+}
+
+export interface InstructorOptionDto {
+  id: string;
+  optionText: string;
+  correct: boolean;
+  sortOrder: number;
+}
+
+export interface InstructorQuestionDto {
+  id: string;
+  questionType: QuestionType;
+  prompt: string;
+  explanation: string | null;
+  correctText: string | null;
+  points: number;
+  sortOrder: number;
+  options: InstructorOptionDto[];
+}
+
+export interface InstructorQuizDetailDto {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  moduleId: string | null;
+  title: string;
+  instructions: string | null;
+  passingScore: number;
+  timeLimitMinutes: number | null;
+  xpReward: number;
+  published: boolean;
+  createdAt: string;
+  questions: InstructorQuestionDto[];
+}

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   CheckCircle2,
   Circle,
   ClipboardCheck,
@@ -14,6 +15,7 @@ import {
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { CourseLearningDto, LessonCompletionResponse } from '../../types/course';
+import { CertificateDto } from '../../types/certificate';
 import { QuizSummaryDto } from '../../types/quiz';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -22,13 +24,33 @@ import { Card } from '../../components/ui/Card';
 export function CoursePlayerPage() {
   const { courseId } = useParams<{ courseId: string }>();
   const { accessToken } = useAuth();
+  const navigate = useNavigate();
 
   const [data, setData] = useState<CourseLearningDto | null>(null);
   const [quizzes, setQuizzes] = useState<QuizSummaryDto[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [completing, setCompleting] = useState(false);
+  const [claimingCert, setClaimingCert] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function handleOpenCertificate() {
+    if (!courseId || claimingCert) return;
+    setClaimingCert(true);
+    setError(null);
+    try {
+      const cert = await apiRequest<CertificateDto>(
+        `/student/courses/${courseId}/certificate`,
+        { method: 'POST' },
+        accessToken,
+      );
+      navigate(`/certificates/${cert.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to open certificate.');
+    } finally {
+      setClaimingCert(false);
+    }
+  }
 
   const loadCourse = useCallback(async () => {
     if (!courseId) return;
@@ -151,6 +173,19 @@ export function CoursePlayerPage() {
         <div className="mb-5 flex items-center gap-2 rounded-xl border border-accent-200 bg-accent-50 p-3.5 text-sm font-medium text-accent-800 dark:border-accent-700 dark:bg-accent-700/20 dark:text-accent-200">
           <Flame className="h-4 w-4 shrink-0 text-amber-500" />
           <span>{feedback}</span>
+        </div>
+      )}
+
+      {data.enrollment.status === 'COMPLETED' && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-700/60 dark:bg-emerald-950/30">
+          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+            <Award className="h-5 w-5 text-amber-500" />
+            <span>Course completed! Your official certificate is ready.</span>
+          </div>
+          <Button size="sm" disabled={claimingCert} onClick={handleOpenCertificate}>
+            <Award className="h-4 w-4" />
+            {claimingCert ? 'Opening...' : 'Claim / View Certificate'}
+          </Button>
         </div>
       )}
 

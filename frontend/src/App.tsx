@@ -19,6 +19,10 @@ import { ProfilePage } from './pages/auth/ProfilePage';
 import { StudentDashboardPage } from './pages/dashboard/StudentDashboardPage';
 import { InstructorDashboardPage } from './pages/dashboard/InstructorDashboardPage';
 import { AdminDashboardPage } from './pages/dashboard/AdminDashboardPage';
+import { QuizBuilderPage } from './pages/instructor/QuizBuilderPage';
+import { CertificatesListPage } from './pages/certificates/CertificatesListPage';
+import { CertificateViewPage } from './pages/certificates/CertificateViewPage';
+import { VerifyCertificatePage } from './pages/certificates/VerifyCertificatePage';
 
 export function App() {
   return (
@@ -92,6 +96,32 @@ export function App() {
                     </ProtectedRoute>
                   }
                 />
+                <Route
+                  path="/instructor/courses/:courseId/quizzes"
+                  element={
+                    <ProtectedRoute allowedRoles={['INSTRUCTOR', 'ADMIN']}>
+                      <QuizBuilderPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/certificates"
+                  element={
+                    <ProtectedRoute allowedRoles={['STUDENT', 'INSTRUCTOR', 'ADMIN']}>
+                      <CertificatesListPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/certificates/:certificateId"
+                  element={
+                    <ProtectedRoute allowedRoles={['STUDENT', 'INSTRUCTOR', 'ADMIN']}>
+                      <CertificateViewPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/verify" element={<VerifyCertificatePage />} />
+                <Route path="/verify/:code" element={<VerifyCertificatePage />} />
                 <Route
                   path="/dashboard/admin"
                   element={
