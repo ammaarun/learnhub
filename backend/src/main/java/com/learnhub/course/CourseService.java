@@ -13,15 +13,14 @@ import com.learnhub.course.CourseDtos.LessonCompletionResponse;
 import com.learnhub.course.CourseDtos.LessonOutlineDto;
 import com.learnhub.course.CourseDtos.LessonPlayerDto;
 import com.learnhub.course.CourseDtos.ModuleOutlineDto;
+import com.learnhub.gamification.AchievementService;
+import com.learnhub.gamification.GamificationService;
 import com.learnhub.gamification.LearningStreak;
-import com.learnhub.gamification.LearningStreakRepository;
 import com.learnhub.user.RoleName;
 import com.learnhub.user.User;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,7 +42,8 @@ public class CourseService {
     private final LessonRepository lessonRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final LessonProgressRepository progressRepository;
-    private final LearningStreakRepository streakRepository;
+    private final GamificationService gamificationService;
+    private final AchievementService achievementService;
 
     public CourseService(
             CategoryRepository categoryRepository,
@@ -52,7 +52,8 @@ public class CourseService {
             LessonRepository lessonRepository,
             EnrollmentRepository enrollmentRepository,
             LessonProgressRepository progressRepository,
-            LearningStreakRepository streakRepository
+            GamificationService gamificationService,
+            AchievementService achievementService
     ) {
         this.categoryRepository = categoryRepository;
         this.courseRepository = courseRepository;
@@ -60,7 +61,8 @@ public class CourseService {
         this.lessonRepository = lessonRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.progressRepository = progressRepository;
-        this.streakRepository = streakRepository;
+        this.gamificationService = gamificationService;
+        this.achievementService = achievementService;
     }
 
     @Transactional(readOnly = true)
@@ -185,8 +187,7 @@ public class CourseService {
         boolean alreadyCompleted = progress.isCompleted();
         int xpAwarded = 0;
 
-        LearningStreak streak = streakRepository.findById(student.getId())
-                .orElseGet(() -> streakRepository.save(new LearningStreak(student.getId())));
+        LearningStreak streak = gamificationService.lockOrCreateStreak(student.getId());
 
         if (!alreadyCompleted) {
             progress.setCompleted(true);
@@ -194,9 +195,7 @@ public class CourseService {
             progressRepository.save(progress);
 
             xpAwarded = lesson.getXpReward();
-            streak.setTotalXp(streak.getTotalXp() + xpAwarded);
-            updateStreak(streak);
-            streakRepository.save(streak);
+            streak = gamificationService.awardXpAndUpdateStreak(streak, xpAwarded);
         }
 
         long totalLessons = lessonRepository.countByCourseId(course.getId());
@@ -216,6 +215,7 @@ public class CourseService {
             }
         }
         enrollmentRepository.save(enrollment);
+        achievementService.evaluateAndAward(student, streak);
 
         return new LessonCompletionResponse(
                 lessonId,
@@ -303,24 +303,6 @@ public class CourseService {
         return new LessonOutlineDto(
                 lesson.getId(), lesson.getTitle(), lesson.getLessonType(),
                 lesson.getDurationMinutes(), lesson.getXpReward(), lesson.getSortOrder());
-    }
-
-    private void updateStreak(LearningStreak streak) {
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
-        LocalDate last = streak.getLastActivityDate();
-        if (last == null) {
-            streak.setCurrentStreak(1);
-        } else if (last.equals(today)) {
-            return;
-        } else if (last.equals(today.minusDays(1))) {
-            streak.setCurrentStreak(streak.getCurrentStreak() + 1);
-        } else {
-            streak.setCurrentStreak(1);
-        }
-        streak.setLastActivityDate(today);
-        if (streak.getCurrentStreak() > streak.getLongestStreak()) {
-            streak.setLongestStreak(streak.getCurrentStreak());
-        }
     }
 
     private void verifyOwnershipOrAdmin(User actor, Course course) {

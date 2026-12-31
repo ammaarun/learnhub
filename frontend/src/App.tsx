@@ -8,6 +8,9 @@ import { LandingPage } from './pages/LandingPage';
 import { CoursesPage } from './pages/CoursesPage';
 import { CourseDetailPage } from './pages/CourseDetailPage';
 import { CoursePlayerPage } from './pages/learn/CoursePlayerPage';
+import { QuizPlayerPage } from './pages/quiz/QuizPlayerPage';
+import { QuizResultPage } from './pages/quiz/QuizResultPage';
+import { QuizHistoryPage } from './pages/quiz/QuizHistoryPage';
 import { AboutPage } from './pages/AboutPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
@@ -34,6 +37,30 @@ export function App() {
                   element={
                     <ProtectedRoute allowedRoles={['STUDENT', 'INSTRUCTOR', 'ADMIN']}>
                       <CoursePlayerPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/quizzes/:quizId/take"
+                  element={
+                    <ProtectedRoute allowedRoles={['STUDENT', 'INSTRUCTOR', 'ADMIN']}>
+                      <QuizPlayerPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/quizzes/:quizId/history"
+                  element={
+                    <ProtectedRoute allowedRoles={['STUDENT', 'INSTRUCTOR', 'ADMIN']}>
+                      <QuizHistoryPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/attempts/:attemptId"
+                  element={
+                    <ProtectedRoute allowedRoles={['STUDENT', 'INSTRUCTOR', 'ADMIN']}>
+                      <QuizResultPage />
                     </ProtectedRoute>
                   }
                 />
