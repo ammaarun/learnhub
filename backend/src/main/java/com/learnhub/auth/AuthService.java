@@ -98,6 +98,7 @@ public class AuthService {
         }
 
         UUID userId = jwtService.extractUserId(token);
+        int tokenVersion = jwtService.extractTokenVersion(token);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BadCredentialsException("User no longer exists."));
 
@@ -105,7 +106,44 @@ public class AuthService {
             throw new BadCredentialsException("This account has been deactivated.");
         }
 
+        if (user.getTokenVersion() != tokenVersion) {
+            throw new BadCredentialsException("Refresh token has been revoked.");
+        }
+
         return buildAuthResponse(user);
+    }
+
+    /**
+     * Revokes all active access and refresh tokens for the user by incrementing tokenVersion.
+     * Accepts a valid access token or a valid refresh token (so logout succeeds even when the
+     * access token is already expired).
+     */
+    @Transactional
+    public MessageResponse logout(String authorizationHeader, String refreshToken) {
+        UUID userId = resolveUserIdForLogout(authorizationHeader, refreshToken);
+        if (userId != null) {
+            userRepository.findById(userId).ifPresent(user -> {
+                user.incrementTokenVersion();
+                userRepository.save(user);
+            });
+        }
+        return new MessageResponse("Logged out successfully.");
+    }
+
+    private UUID resolveUserIdForLogout(String authorizationHeader, String refreshToken) {
+        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+            String accessToken = authorizationHeader.substring(7).trim();
+            if (jwtService.isValidAccessToken(accessToken)) {
+                return jwtService.extractUserId(accessToken);
+            }
+        }
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            String candidate = refreshToken.trim();
+            if (jwtService.isValidRefreshToken(candidate)) {
+                return jwtService.extractUserId(candidate);
+            }
+        }
+        return null;
     }
 
     public MessageResponse requestPasswordReset(String email) {

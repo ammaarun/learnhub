@@ -6,12 +6,24 @@ spring:
     driver-class-name: org.h2.Driver
   jpa:
     hibernate:
-      ddl-auto: none
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
   flyway:
     enabled: false
 
 learnhub:
   cors:
     allowed-origins: http://localhost:5173
+  jwt:
+    secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQta2V5LWZvci1odC1pbnRlZ3JhdGlvbi10ZXN0cy0yMDI2
+    expiration-ms: 900000
+    refresh-expiration-ms: 604800000
+  rate-limit:
+    enabled: true
+    max-requests: 1000
+    window-seconds: 60
   ai:
     mode: demo

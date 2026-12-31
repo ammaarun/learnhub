@@ -26,6 +26,7 @@ public class JwtService {
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
     private static final String CLAIM_TYPE = "typ";
     private static final String CLAIM_ROLES = "roles";
+    private static final String CLAIM_VERSION = "ver";
 
     private final Environment environment;
     private final String configuredSecret;
@@ -78,6 +79,7 @@ public class JwtService {
                 .claim("email", user.getEmail())
                 .claim(CLAIM_ROLES, roles)
                 .claim(CLAIM_TYPE, "access")
+                .claim(CLAIM_VERSION, user.getTokenVersion())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(accessExpirationMs)))
                 .signWith(signingKey)
@@ -89,6 +91,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(user.getId().toString())
                 .claim(CLAIM_TYPE, "refresh")
+                .claim(CLAIM_VERSION, user.getTokenVersion())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(refreshExpirationMs)))
                 .signWith(signingKey)
@@ -97,6 +100,14 @@ public class JwtService {
 
     public UUID extractUserId(String token) {
         return UUID.fromString(parseClaims(token).getSubject());
+    }
+
+    /**
+     * Returns the token version claim, treating legacy tokens without {@code ver} as version 0.
+     */
+    public int extractTokenVersion(String token) {
+        Integer version = parseClaims(token).get(CLAIM_VERSION, Integer.class);
+        return version == null ? 0 : version;
     }
 
     public boolean isValidAccessToken(String token) {

@@ -3,17 +3,20 @@ package com.learnhub.auth;
 import com.learnhub.auth.dto.AuthResponse;
 import com.learnhub.auth.dto.ForgotPasswordRequest;
 import com.learnhub.auth.dto.LoginRequest;
+import com.learnhub.auth.dto.LogoutRequest;
 import com.learnhub.auth.dto.MessageResponse;
 import com.learnhub.auth.dto.RefreshTokenRequest;
 import com.learnhub.auth.dto.RegisterRequest;
 import com.learnhub.auth.dto.UserSummaryDto;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -43,8 +46,12 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<MessageResponse> logout() {
-        return ResponseEntity.ok(new MessageResponse("Logged out successfully."));
+    public ResponseEntity<MessageResponse> logout(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+            @RequestBody(required = false) LogoutRequest request
+    ) {
+        String refreshToken = request == null ? null : request.refreshToken();
+        return ResponseEntity.ok(authService.logout(authorizationHeader, refreshToken));
     }
 
     @PostMapping("/forgot-password")
