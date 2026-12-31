@@ -8,6 +8,7 @@ import com.learnhub.course.CourseModuleRepository;
 import com.learnhub.course.CourseRepository;
 import com.learnhub.course.CourseStatus;
 import com.learnhub.course.EnrollmentRepository;
+import com.learnhub.gamification.AchievementService;
 import com.learnhub.gamification.GamificationService;
 import com.learnhub.gamification.LearningStreak;
 import com.learnhub.quiz.QuizDtos.AnswerSubmission;
@@ -53,6 +54,7 @@ public class QuizService {
     private final CourseModuleRepository moduleRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final GamificationService gamificationService;
+    private final AchievementService achievementService;
 
     public QuizService(
             QuizRepository quizRepository,
@@ -63,7 +65,8 @@ public class QuizService {
             CourseRepository courseRepository,
             CourseModuleRepository moduleRepository,
             EnrollmentRepository enrollmentRepository,
-            GamificationService gamificationService
+            GamificationService gamificationService,
+            AchievementService achievementService
     ) {
         this.quizRepository = quizRepository;
         this.questionRepository = questionRepository;
@@ -74,6 +77,7 @@ public class QuizService {
         this.moduleRepository = moduleRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.gamificationService = gamificationService;
+        this.achievementService = achievementService;
     }
 
     @Transactional(readOnly = true)
@@ -254,7 +258,10 @@ public class QuizService {
         attempt.setSubmittedAt(now);
         attemptRepository.save(attempt);
 
-        // NOTE: Quiz results intentionally do NOT modify lesson_progress or enrollment completion.
+        // Award qualifying badges (First Quiz Passed, Perfect Quiz Score, 7-Day Streak, etc.)
+        // in the same locked transaction. Does NOT alter lesson progress or enrollment completion.
+        achievementService.evaluateAndAward(student, lockedStreak);
+
         return buildResultDto(attempt, quiz, questions, savedAnswers);
     }
 

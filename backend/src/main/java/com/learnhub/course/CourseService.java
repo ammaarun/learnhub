@@ -13,6 +13,7 @@ import com.learnhub.course.CourseDtos.LessonCompletionResponse;
 import com.learnhub.course.CourseDtos.LessonOutlineDto;
 import com.learnhub.course.CourseDtos.LessonPlayerDto;
 import com.learnhub.course.CourseDtos.ModuleOutlineDto;
+import com.learnhub.gamification.AchievementService;
 import com.learnhub.gamification.GamificationService;
 import com.learnhub.gamification.LearningStreak;
 import com.learnhub.user.RoleName;
@@ -42,6 +43,7 @@ public class CourseService {
     private final EnrollmentRepository enrollmentRepository;
     private final LessonProgressRepository progressRepository;
     private final GamificationService gamificationService;
+    private final AchievementService achievementService;
 
     public CourseService(
             CategoryRepository categoryRepository,
@@ -50,7 +52,8 @@ public class CourseService {
             LessonRepository lessonRepository,
             EnrollmentRepository enrollmentRepository,
             LessonProgressRepository progressRepository,
-            GamificationService gamificationService
+            GamificationService gamificationService,
+            AchievementService achievementService
     ) {
         this.categoryRepository = categoryRepository;
         this.courseRepository = courseRepository;
@@ -59,6 +62,7 @@ public class CourseService {
         this.enrollmentRepository = enrollmentRepository;
         this.progressRepository = progressRepository;
         this.gamificationService = gamificationService;
+        this.achievementService = achievementService;
     }
 
     @Transactional(readOnly = true)
@@ -211,6 +215,7 @@ public class CourseService {
             }
         }
         enrollmentRepository.save(enrollment);
+        achievementService.evaluateAndAward(student, streak);
 
         return new LessonCompletionResponse(
                 lessonId,

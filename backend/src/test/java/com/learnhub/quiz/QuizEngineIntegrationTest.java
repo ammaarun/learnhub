@@ -65,6 +65,7 @@ class QuizEngineIntegrationTest {
     @Autowired private QuizOptionRepository optionRepository;
     @Autowired private QuizAttemptRepository attemptRepository;
     @Autowired private LearningStreakRepository streakRepository;
+    @Autowired private com.learnhub.gamification.UserAchievementRepository userAchievementRepository;
     @Autowired private QuizService quizService;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
@@ -184,9 +185,12 @@ class QuizEngineIntegrationTest {
         assertThat(enr.getProgressPercent()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(enr.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
 
-        // Verify total XP == 50
+        // Verify total XP == 50 quiz XP + any earned achievement bonus XP (awarded once)
+        int badgeBonus = userAchievementRepository.findByUserIdWithAchievement(student.user().getId()).stream()
+                .mapToInt(ua -> ua.getAchievement().getXpReward())
+                .sum();
         LearningStreak streak = streakRepository.findById(student.user().getId()).orElseThrow();
-        assertThat(streak.getTotalXp()).isEqualTo(50);
+        assertThat(streak.getTotalXp()).isEqualTo(50 + badgeBonus);
     }
 
     @Test
@@ -230,8 +234,11 @@ class QuizEngineIntegrationTest {
             pool.shutdown();
         }
 
+        int badgeBonus = userAchievementRepository.findByUserIdWithAchievement(student.getId()).stream()
+                .mapToInt(ua -> ua.getAchievement().getXpReward())
+                .sum();
         LearningStreak streak = streakRepository.findById(student.getId()).orElseThrow();
-        assertThat(streak.getTotalXp()).isEqualTo(50);
+        assertThat(streak.getTotalXp()).isEqualTo(50 + badgeBonus);
     }
 
     @Test
