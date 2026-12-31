@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { AuthResponse, UserRole, UserSummary } from '../types/auth';
-import { apiRequest } from './api';
+import { apiRequest, configureAuthRefresh } from './api';
 
 interface AuthContextValue {
   user: UserSummary | null;
@@ -15,7 +15,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-// Auth session token only — all application data lives in PostgreSQL.
+// Auth session tokens only — all application data lives in PostgreSQL.
 const TOKEN_KEY = 'learnhub-access-token';
 const REFRESH_KEY = 'learnhub-refresh-token';
 
@@ -46,6 +46,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, []);
 
+  const redirectToLogin = useCallback(() => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      window.location.assign('/login');
+    }
+  }, []);
+
+  const attemptRefresh = useCallback(async (): Promise<string | null> => {
+    const refreshToken = window.sessionStorage.getItem(REFRESH_KEY);
+    if (!refreshToken) {
+      clearSession();
+      redirectToLogin();
+      return null;
+    }
+    try {
+      const refreshed = await apiRequest<AuthResponse>('/auth/refresh', {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken }),
+      });
+      persistSession(refreshed);
+      return refreshed.accessToken;
+    } catch {
+      clearSession();
+      redirectToLogin();
+      return null;
+    }
+  }, [clearSession, persistSession, redirectToLogin]);
+
+  useEffect(() => {
+    configureAuthRefresh(attemptRefresh);
+    return () => configureAuthRefresh(null);
+  }, [attemptRefresh]);
+
   const refreshUser = useCallback(async () => {
     const token = window.sessionStorage.getItem(TOKEN_KEY);
     if (!token) {
@@ -56,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const profile = await apiRequest<UserSummary>('/auth/me', {}, token);
       setUser(profile);
-      setAccessToken(token);
+      setAccessToken(window.sessionStorage.getItem(TOKEN_KEY));
     } catch {
       clearSession();
     } finally {
@@ -93,10 +125,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    const refreshToken = window.sessionStorage.getItem(REFRESH_KEY);
+    const currentAccess = window.sessionStorage.getItem(TOKEN_KEY) ?? accessToken;
     try {
-      await apiRequest('/auth/logout', { method: 'POST' }, accessToken);
+      await apiRequest(
+        '/auth/logout',
+        {
+          method: 'POST',
+          body: JSON.stringify({ refreshToken }),
+        },
+        currentAccess,
+      );
     } catch {
-      // Clear local session regardless of network state
+      // Always clear local session even if the logout request fails.
     } finally {
       clearSession();
     }

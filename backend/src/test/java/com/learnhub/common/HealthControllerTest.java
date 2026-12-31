@@ -4,11 +4,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.learnhub.auth.CustomUserDetailsService;
+import com.learnhub.auth.AuthRateLimitFilter;
 import com.learnhub.auth.JwtAuthenticationFilter;
 import com.learnhub.auth.JwtService;
 import com.learnhub.config.CorsConfig;
 import com.learnhub.config.SecurityConfig;
+import com.learnhub.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -18,7 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(HealthController.class)
-@Import({SecurityConfig.class, CorsConfig.class, JwtAuthenticationFilter.class})
+@Import({SecurityConfig.class, CorsConfig.class, JwtAuthenticationFilter.class, AuthRateLimitFilter.class})
 @ActiveProfiles("test")
 class HealthControllerTest {
 
@@ -29,7 +30,7 @@ class HealthControllerTest {
     private JwtService jwtService;
 
     @MockitoBean
-    private CustomUserDetailsService customUserDetailsService;
+    private UserRepository userRepository;
 
     @Test
     void healthEndpointReturnsUpAndDemoMode() throws Exception {

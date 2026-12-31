@@ -19,10 +19,40 @@ export class ApiRequestError extends Error {
   }
 }
 
+type RefreshHandler = () => Promise<string | null>;
+
+let refreshHandler: RefreshHandler | null = null;
+let inFlightRefresh: Promise<string | null> | null = null;
+
+export function configureAuthRefresh(handler: RefreshHandler | null) {
+  refreshHandler = handler;
+}
+
+function shouldAttemptRefresh(path: string, token?: string | null): boolean {
+  if (!token || !refreshHandler) return false;
+  return (
+    path !== '/auth/login' &&
+    path !== '/auth/refresh' &&
+    path !== '/auth/register' &&
+    path !== '/auth/logout'
+  );
+}
+
+async function runSingleFlightRefresh(): Promise<string | null> {
+  if (!refreshHandler) return null;
+  if (!inFlightRefresh) {
+    inFlightRefresh = refreshHandler().finally(() => {
+      inFlightRefresh = null;
+    });
+  }
+  return inFlightRefresh;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
   token?: string | null,
+  isRetry = false,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
@@ -46,8 +76,19 @@ export async function apiRequest<T>(
     );
   }
 
+  // On 401, attempt a single shared refresh + one retry (never for login/refresh/register/logout).
+  if (response.status === 401 && !isRetry && shouldAttemptRefresh(path, token)) {
+    const newAccessToken = await runSingleFlightRefresh();
+    if (newAccessToken) {
+      return apiRequest<T>(path, options, newAccessToken, true);
+    }
+  }
+
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
+    let message =
+      response.status === 429
+        ? 'Too many attempts. Please wait a moment and try again.'
+        : `Request failed (${response.status})`;
     let fieldErrors: Record<string, string> | undefined;
     try {
       const payload = (await response.json()) as {

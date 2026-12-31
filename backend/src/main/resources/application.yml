@@ -36,6 +36,10 @@ learnhub:
     secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+  rate-limit:
+    enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+    max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:30}
+    window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
   ai:
     mode: ${AI_MODE:demo}
     provider-base-url: ${AI_PROVIDER_BASE_URL:}

@@ -2,18 +2,25 @@ import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, GraduationCap, Search, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { apiRequest } from '../../lib/api';
-import { AdminDashboardData, PagedUsersResponse, UserSummary } from '../../types/auth';
+import { AdminDashboardData, PagedUsersResponse, UserRole, UserSummary } from '../../types/auth';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 
+const ALL_ROLES: UserRole[] = ['STUDENT', 'INSTRUCTOR', 'ADMIN'];
+
 export function AdminDashboardPage() {
-  const { accessToken } = useAuth();
+  const { user: currentUser, accessToken } = useAuth();
   const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
   const [usersPage, setUsersPage] = useState<PagedUsersResponse | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [statusLoadingId, setStatusLoadingId] = useState<string | null>(null);
+
+  const [editingUser, setEditingUser] = useState<UserSummary | null>(null);
+  const [draftRoles, setDraftRoles] = useState<UserRole[]>([]);
+  const [savingRoles, setSavingRoles] = useState(false);
 
   const loadStats = useCallback(async () => {
     try {
@@ -43,6 +50,8 @@ export function AdminDashboardPage() {
   }, [loadUsers]);
 
   async function toggleStatus(target: UserSummary) {
+    setError(null);
+    setStatusLoadingId(target.id);
     try {
       await apiRequest<UserSummary>(
         `/admin/users/${target.id}/status?active=${!target.active}`,
@@ -53,6 +62,55 @@ export function AdminDashboardPage() {
       await loadStats();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update user status.');
+    } finally {
+      setStatusLoadingId(null);
+    }
+  }
+
+  function openRoleEditor(target: UserSummary) {
+    setError(null);
+    setEditingUser(target);
+    setDraftRoles([...target.roles]);
+  }
+
+  function toggleDraftRole(role: UserRole) {
+    if (editingUser && currentUser?.id === editingUser.id && role === 'ADMIN') {
+      return; // Admins cannot remove their own ADMIN role.
+    }
+    setDraftRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
+    );
+  }
+
+  async function saveRoles() {
+    if (!editingUser) return;
+    if (draftRoles.length === 0) {
+      setError('A user must have at least one role.');
+      return;
+    }
+    const confirmed = window.confirm(
+      `Update roles for ${editingUser.email} to [${draftRoles.join(', ')}]? Their existing sessions will be signed out.`,
+    );
+    if (!confirmed) return;
+
+    setSavingRoles(true);
+    setError(null);
+    try {
+      await apiRequest<UserSummary>(
+        `/admin/users/${editingUser.id}/roles`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ roles: draftRoles }),
+        },
+        accessToken,
+      );
+      setEditingUser(null);
+      await loadUsers();
+      await loadStats();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update user roles.');
+    } finally {
+      setSavingRoles(false);
     }
   }
 
@@ -104,6 +162,56 @@ export function AdminDashboardPage() {
         </Card>
       </div>
 
+      {editingUser && (
+        <Card className="mt-8 border-brand-200 p-6 dark:border-brand-700/60">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            Edit Roles &mdash; {editingUser.fullName}
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {editingUser.email} &middot; Changing roles revokes all active tokens for this user.
+          </p>
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            {ALL_ROLES.map((role) => {
+              const checked = draftRoles.includes(role);
+              const lockSelfAdmin = currentUser?.id === editingUser.id && role === 'ADMIN';
+              return (
+                <label
+                  key={role}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold ${
+                    lockSelfAdmin
+                      ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800'
+                      : 'cursor-pointer border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={lockSelfAdmin || savingRoles}
+                    onChange={() => toggleDraftRole(role)}
+                  />
+                  <span>{role}</span>
+                </label>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 flex gap-2.5">
+            <Button onClick={saveRoles} disabled={savingRoles || draftRoles.length === 0} size="sm">
+              {savingRoles ? 'Saving...' : 'Save Roles'}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={savingRoles}
+              onClick={() => setEditingUser(null)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </Card>
+      )}
+
       <Card className="mt-8 overflow-hidden">
         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 dark:border-slate-800 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">User Management</h2>
@@ -129,7 +237,7 @@ export function AdminDashboardPage() {
                 <th className="px-5 py-3">User</th>
                 <th className="px-5 py-3">Roles</th>
                 <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3 text-right">Action</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -154,9 +262,23 @@ export function AdminDashboardPage() {
                     </Badge>
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    <Button variant="outline" size="sm" onClick={() => toggleStatus(u)}>
-                      {u.active ? 'Disable' : 'Enable'}
-                    </Button>
+                    <div className="inline-flex gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => openRoleEditor(u)}>
+                        Edit Roles
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={statusLoadingId === u.id}
+                        onClick={() => toggleStatus(u)}
+                      >
+                        {statusLoadingId === u.id
+                          ? 'Updating...'
+                          : u.active
+                            ? 'Disable'
+                            : 'Enable'}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
