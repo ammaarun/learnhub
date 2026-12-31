@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertCircle,
@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../../lib/auth';
 import { apiRequest } from '../../lib/api';
 import { StudentDashboardData } from '../../types/auth';
+import { CertificateDto } from '../../types/certificate';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -37,9 +38,28 @@ function renderBadgeIcon(iconName: string | null) {
 
 export function StudentDashboardPage() {
   const { user, accessToken } = useAuth();
+  const navigate = useNavigate();
   const [data, setData] = useState<StudentDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [claimingCourseId, setClaimingCourseId] = useState<string | null>(null);
+
+  async function handleClaimCertificate(courseId: string) {
+    setClaimingCourseId(courseId);
+    setError(null);
+    try {
+      const cert = await apiRequest<CertificateDto>(
+        `/student/courses/${courseId}/certificate`,
+        { method: 'POST' },
+        accessToken,
+      );
+      navigate(`/certificates/${cert.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to claim certificate.');
+    } finally {
+      setClaimingCourseId(null);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -78,7 +98,13 @@ export function StudentDashboardPage() {
             All metrics, badges, and activity are loaded live from PostgreSQL.
           </p>
         </div>
-        <div className="flex gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
+          <Link to="/certificates">
+            <Button variant="outline" size="sm">
+              <Award className="h-4 w-4" />
+              Certificates
+            </Button>
+          </Link>
           <Link to="/profile">
             <Button variant="outline" size="sm">Edit Profile</Button>
           </Link>
@@ -292,9 +318,20 @@ export function StudentDashboardPage() {
                       <p className="mt-2 font-bold text-slate-900 dark:text-white">{course.courseTitle}</p>
                       <p className="text-xs text-slate-500">{course.categoryName}</p>
                     </div>
-                    <Link to={`/learn/${course.courseId}`} className="mt-3 text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
-                      Review Course &rarr;
-                    </Link>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <Link to={`/learn/${course.courseId}`} className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                        Review Course &rarr;
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={claimingCourseId === course.courseId}
+                        onClick={() => handleClaimCertificate(course.courseId)}
+                      >
+                        <Award className="h-3.5 w-3.5" />
+                        {claimingCourseId === course.courseId ? 'Loading...' : 'Certificate'}
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>

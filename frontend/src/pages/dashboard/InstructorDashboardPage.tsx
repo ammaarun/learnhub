@@ -255,9 +255,14 @@ export function InstructorDashboardPage() {
                     </Badge>
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    <Button variant="outline" size="sm" onClick={() => togglePublish(course)}>
-                      {course.status === 'PUBLISHED' ? 'Unpublish' : 'Publish'}
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Link to={`/instructor/courses/${course.id}/quizzes`}>
+                        <Button variant="ghost" size="sm">Quizzes</Button>
+                      </Link>
+                      <Button variant="outline" size="sm" onClick={() => togglePublish(course)}>
+                        {course.status === 'PUBLISHED' ? 'Unpublish' : 'Publish'}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}

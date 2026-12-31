@@ -150,4 +150,56 @@ public final class QuizDtos {
             @NotEmpty List<@Valid CreateQuestionRequest> questions
     ) {
     }
+
+    // ---- Instructor: List & View Quiz DTOs ----
+    public record InstructorQuizSummaryDto(
+            UUID id,
+            UUID courseId,
+            UUID moduleId,
+            String title,
+            String instructions,
+            int passingScore,
+            Integer timeLimitMinutes,
+            int xpReward,
+            boolean published,
+            int questionCount,
+            Instant createdAt
+    ) {
+    }
+
+    public record InstructorOptionDto(
+            UUID id,
+            String optionText,
+            boolean correct,
+            int sortOrder
+    ) {
+    }
+
+    public record InstructorQuestionDto(
+            UUID id,
+            QuestionType questionType,
+            String prompt,
+            String explanation,
+            String correctText,
+            int points,
+            int sortOrder,
+            List<InstructorOptionDto> options
+    ) {
+    }
+
+    public record InstructorQuizDetailDto(
+            UUID id,
+            UUID courseId,
+            String courseTitle,
+            UUID moduleId,
+            String title,
+            String instructions,
+            int passingScore,
+            Integer timeLimitMinutes,
+            int xpReward,
+            boolean published,
+            Instant createdAt,
+            List<InstructorQuestionDto> questions
+    ) {
+    }
 }
