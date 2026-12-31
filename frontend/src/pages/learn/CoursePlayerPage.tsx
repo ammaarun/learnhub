@@ -5,13 +5,16 @@ import {
   ArrowRight,
   CheckCircle2,
   Circle,
+  ClipboardCheck,
   ExternalLink,
   Flame,
+  History,
   Sparkles,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { CourseLearningDto, LessonCompletionResponse } from '../../types/course';
+import { QuizSummaryDto } from '../../types/quiz';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -21,6 +24,7 @@ export function CoursePlayerPage() {
   const { accessToken } = useAuth();
 
   const [data, setData] = useState<CourseLearningDto | null>(null);
+  const [quizzes, setQuizzes] = useState<QuizSummaryDto[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [completing, setCompleting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -35,6 +39,9 @@ export function CoursePlayerPage() {
         accessToken,
       );
       setData(payload);
+      apiRequest<QuizSummaryDto[]>(`/student/courses/${courseId}/quizzes`, {}, accessToken)
+        .then(setQuizzes)
+        .catch(() => setQuizzes([]));
       const firstUnfinished = payload.lessons.findIndex((l) => !l.completed);
       if (firstUnfinished >= 0) {
         setActiveIndex(firstUnfinished);
@@ -258,6 +265,55 @@ export function CoursePlayerPage() {
           )}
         </Card>
       </div>
+
+      {quizzes.length > 0 && (
+        <div className="mt-10">
+          <div className="mb-4 flex items-center gap-2">
+            <ClipboardCheck className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">Course Quizzes</h2>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {quizzes.map((quiz) => (
+              <Card key={quiz.id} className="flex flex-col justify-between p-5">
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      {quiz.title}
+                    </h3>
+                    <Badge variant={quiz.passedBefore ? 'accent' : 'gold'}>
+                      {quiz.passedBefore ? 'Passed' : `+${quiz.xpReward} XP`}
+                    </Badge>
+                  </div>
+                  {quiz.instructions && (
+                    <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
+                      {quiz.instructions}
+                    </p>
+                  )}
+                  <p className="mt-2 text-xs text-slate-500">
+                    {quiz.questionCount} questions &middot; Pass: {quiz.passingScore}%
+                    {quiz.timeLimitMinutes ? ` · ${quiz.timeLimitMinutes} min limit` : ''}
+                  </p>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link to={`/quizzes/${quiz.id}/take`}>
+                    <Button size="sm">
+                      {quiz.hasOpenAttempt ? 'Resume Quiz' : quiz.attemptCount > 0 ? 'Retake Quiz' : 'Start Quiz'}
+                    </Button>
+                  </Link>
+                  {quiz.attemptCount > 0 && (
+                    <Link to={`/quizzes/${quiz.id}/history`}>
+                      <Button variant="outline" size="sm">
+                        <History className="h-3.5 w-3.5" />
+                        History ({quiz.attemptCount})
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -13,6 +13,13 @@ import com.learnhub.course.LessonRepository;
 import com.learnhub.course.LessonType;
 import com.learnhub.gamification.LearningStreak;
 import com.learnhub.gamification.LearningStreakRepository;
+import com.learnhub.quiz.QuestionType;
+import com.learnhub.quiz.Quiz;
+import com.learnhub.quiz.QuizOption;
+import com.learnhub.quiz.QuizOptionRepository;
+import com.learnhub.quiz.QuizQuestion;
+import com.learnhub.quiz.QuizQuestionRepository;
+import com.learnhub.quiz.QuizRepository;
 import com.learnhub.user.Role;
 import com.learnhub.user.RoleName;
 import com.learnhub.user.RoleRepository;
@@ -47,6 +54,9 @@ public class DevDataSeeder implements ApplicationRunner {
     private final CourseRepository courseRepository;
     private final CourseModuleRepository moduleRepository;
     private final LessonRepository lessonRepository;
+    private final QuizRepository quizRepository;
+    private final QuizQuestionRepository questionRepository;
+    private final QuizOptionRepository optionRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${DEMO_STUDENT_PASSWORD:}")
@@ -66,6 +76,9 @@ public class DevDataSeeder implements ApplicationRunner {
             CourseRepository courseRepository,
             CourseModuleRepository moduleRepository,
             LessonRepository lessonRepository,
+            QuizRepository quizRepository,
+            QuizQuestionRepository questionRepository,
+            QuizOptionRepository optionRepository,
             PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
@@ -75,6 +88,9 @@ public class DevDataSeeder implements ApplicationRunner {
         this.courseRepository = courseRepository;
         this.moduleRepository = moduleRepository;
         this.lessonRepository = lessonRepository;
+        this.quizRepository = quizRepository;
+        this.questionRepository = questionRepository;
+        this.optionRepository = optionRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -89,6 +105,71 @@ public class DevDataSeeder implements ApplicationRunner {
         if (instructor != null) {
             seedCatalog(instructor);
         }
+
+        // Sample quiz seeding does not depend on DEMO_* passwords; skips safely if course is missing.
+        seedSampleQuiz();
+    }
+
+    private void seedSampleQuiz() {
+        final String quizTitle = "Java OOP Checkpoint Quiz";
+        courseRepository.findBySlug("java-programming").ifPresentOrElse(course -> {
+            if (quizRepository.existsByCourseIdAndTitle(course.getId(), quizTitle)) {
+                return;
+            }
+            Quiz quiz = new Quiz();
+            quiz.setCourse(course);
+            quiz.setTitle(quizTitle);
+            quiz.setInstructions("Answer all 3 questions (multiple choice, true/false, and fill-in-the-blank). Pass with 66% or higher to earn +50 XP.");
+            quiz.setPassingScore(66);
+            quiz.setTimeLimitMinutes(15);
+            quiz.setXpReward(50);
+            quiz.setPublished(true);
+            quiz = quizRepository.save(quiz);
+
+            QuizQuestion q1 = new QuizQuestion();
+            q1.setQuiz(quiz);
+            q1.setQuestionType(QuestionType.MULTIPLE_CHOICE);
+            q1.setPrompt("Which keyword enables class inheritance in Java?");
+            q1.setExplanation("In Java, `extends` creates a subclass from a parent class, while `implements` is used for interfaces.");
+            q1.setPoints(1);
+            q1.setSortOrder(1);
+            q1 = questionRepository.save(q1);
+            saveOption(q1, "extends", true, 1);
+            saveOption(q1, "implements", false, 2);
+            saveOption(q1, "inherits", false, 3);
+
+            QuizQuestion q2 = new QuizQuestion();
+            q2.setQuiz(quiz);
+            q2.setQuestionType(QuestionType.TRUE_FALSE);
+            q2.setPrompt("A Java class can extend multiple classes directly.");
+            q2.setExplanation("Java does not support multiple inheritance of classes; a class may extend only one superclass.");
+            q2.setPoints(1);
+            q2.setSortOrder(2);
+            q2 = questionRepository.save(q2);
+            saveOption(q2, "True", false, 1);
+            saveOption(q2, "False", true, 2);
+
+            QuizQuestion q3 = new QuizQuestion();
+            q3.setQuiz(quiz);
+            q3.setQuestionType(QuestionType.FILL_BLANK);
+            q3.setPrompt("Which annotation marks a method as overriding a superclass method?");
+            q3.setCorrectText("@Override");
+            q3.setExplanation("The @Override annotation tells the compiler to verify the method overrides a parent signature.");
+            q3.setPoints(1);
+            q3.setSortOrder(3);
+            questionRepository.save(q3);
+
+            log.info("Seeded sample dev quiz '{}' on course 'java-programming'.", quizTitle);
+        }, () -> log.info("Skipping sample dev quiz because course 'java-programming' is not present."));
+    }
+
+    private void saveOption(QuizQuestion question, String text, boolean correct, int order) {
+        QuizOption option = new QuizOption();
+        option.setQuestion(question);
+        option.setOptionText(text);
+        option.setCorrect(correct);
+        option.setSortOrder(order);
+        optionRepository.save(option);
     }
 
     private User seedAccount(String email, String fullName, RoleName roleName, String envPassword, String envName) {
